@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'partida.dart';
+import 'entreno.dart';
 
 const usuarioInicial = 'lurola';
 
@@ -132,14 +133,27 @@ class _InicioState extends State<Inicio> {
         futuro = ultimasPartidas(campo.text);
       });
 
+  Future<List<Partida>> filtradas() async => (await futuro)
+      .where((x) => ritmo == null || x.ritmo == ritmo)
+      .toList();
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
       appBar: AppBar(
-        title: const Text('Mis últimas 100 partidas'),
+        title: const Text('Mis partidas'),
         actions: [
+          IconButton(
+              tooltip: 'Analizar en cola',
+              icon: const Icon(Icons.playlist_play),
+              onPressed: () async => abrir(PaginaCola(await filtradas()))),
+          IconButton(
+              tooltip: 'Entrenar',
+              icon: const Icon(Icons.fitness_center),
+              onPressed: () async => abrir(PaginaEntreno(
+                  await buscarEjercicios(await filtradas())))),
           IconButton(icon: const Icon(Icons.refresh), onPressed: cargar)
         ],
         bottom: const TabBar(
