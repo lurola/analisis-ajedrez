@@ -1,0 +1,221 @@
+import 'dart:async';
+import 'package:chess/chess.dart' as ch;
+import 'package:flutter/material.dart';
+import 'package:stockfish/stockfish.dart';
+import 'main.dart';
+
+// Motor único para toda la app. Las consultas van en cola.
+class Motor {
+  static Stockfish? _sf;
+  static Completer<void>? _fin;
+  static int _cp = 0;
+  static String _mejor = '';
+  static Future<void> _cola = Future.value();
+
+  static Future<(int, String)> evaluar(String fen) {
+    final r = _cola.then((_) => _evaluar(fen));
+    _cola = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  static Future<(int, String)> _evaluar(String fen) async {
+    if (_sf == null) {
+      final sf = Stockfish();
+      sf.stdout.listen(_leer);
+      for (var i = 0; sf.state.value != StockfishState.ready; i++) {
+        if (i > 100) throw 'Stockfish no arranca';
+        await Future.delayed(const Duration(milliseconds: 100));
+      }
+      _sf = sf;
+    }
+    _cp = 0;
+    _mejor = '';
+    _fin = Completer();
+    _sf!.stdin = 'position fen $fen';
+    _sf!.stdin = 'go depth 12';
+    await _fin!.future.timeout(const Duration(seconds: 30));
+    // Stockfish puntúa para quien mueve: se pasa a punto de vista de blancas.
+    return (fen.split(' ')[1] == 'w' ? _cp : -_cp, _mejor);
+  }
+
+  static void _leer(String linea) {
+    final m = RegExp(r'score (cp|mate) (-?\d+)').firstMatch(linea);
+    if (m != null) {
+      final n = int.parse(m[2]!);
+      _cp = m[1] == 'cp' ? n.clamp(-1000, 1000) : (n > 0 ? 1000 : -1000);
+    }
+    if (linea.startsWith('bestmove')) {
+      _mejor = linea.split(' ')[1];
+      if (!(_fin?.isCompleted ?? true)) _fin!.complete();
+    }
+  }
+}
+
+class PaginaPartida extends StatefulWidget {
+  final Partida partida;
+  const PaginaPartida(this.partida, {super.key});
+  @override
+  State<PaginaPartida> createState() => _PaginaPartidaState();
+}
+
+class _PaginaPartidaState extends State<PaginaPartida> {
+  final jugadas = <String>[];
+  final posiciones = <String>[];
+  final evaluaciones = <(int, String)>[];
+  int i = 0;
+  bool analizando = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    final juego = ch.Chess();
+    posiciones.add(juego.fen);
+    final texto = widget.partida.pgn
+        .replaceAll(RegExp(r'\[[^\]]*\]\s*\n'), '')
+        .replaceAll(RegExp(r'\{[^}]*\}'), '')
+        .replaceAll(RegExp(r'\d+\.+'), '');
+    for (final san in texto.split(RegExp(r'\s+'))) {
+      if (san.isEmpty || const {'1-0', '0-1', '1/2-1/2', '*'}.contains(san)) {
+        continue;
+      }
+      if (!juego.move(san)) break;
+      jugadas.add(san);
+      posiciones.add(juego.fen);
+    }
+  }
+
+  Future<void> analizar() async {
+    setState(() {
+      analizando = true;
+      error = null;
+    });
+    try {
+      while (mounted && evaluaciones.length < posiciones.length) {
+        final fen = posiciones[evaluaciones.length];
+        final juego = ch.Chess.fromFEN(fen);
+        final e = juego.in_checkmate
+            ? (fen.split(' ')[1] == 'w' ? -1000 : 1000, '')
+            : juego.in_draw || juego.in_stalemate
+                ? (0, '')
+                : await Motor.evaluar(fen);
+        if (mounted) setState(() => evaluaciones.add(e));
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+    if (mounted) setState(() => analizando = false);
+  }
+
+  // Marca de la jugada n (la que lleva a la posición n).
+  String marca(int n) {
+    if (n == 0 || n >= evaluaciones.length) return '';
+    final signo = n.isOdd ? 1 : -1;
+    final perdida = (evaluaciones[n - 1].$1 - evaluaciones[n].$1) * signo;
+    return perdida >= 300
+        ? '??'
+        : perdida >= 150
+            ? '?'
+            : perdida >= 80
+                ? '?!'
+                : '';
+  }
+
+  int errores(String m) {
+    var total = 0;
+    for (var n = widget.partida.blancas ? 1 : 2; n <= jugadas.length; n += 2) {
+      if (marca(n) == m) total++;
+    }
+    return total;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var info = i == 0
+        ? 'Posición inicial'
+        : '${(i + 1) ~/ 2}${i.isOdd ? '.' : '...'} ${jugadas[i - 1]}${marca(i)}';
+    if (i < evaluaciones.length) {
+      info += '   (${(evaluaciones[i].$1 / 100).toStringAsFixed(1)})';
+    }
+    final mejor = i > 0 && i - 1 < evaluaciones.length && marca(i) != ''
+        ? evaluaciones[i - 1].$2
+        : '';
+    return Scaffold(
+      appBar: AppBar(title: Text('Contra ${widget.partida.rival}')),
+      body: SafeArea(
+        child: ListView(children: [
+          tablero(posiciones[i]),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              Text(info, style: const TextStyle(fontSize: 18)),
+              if (mejor.length >= 4)
+                Text('Mejor era ${mejor.substring(0, 2)} → '
+                    '${mejor.substring(2, 4)}'),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                boton(Icons.first_page, 0),
+                boton(Icons.chevron_left, i - 1),
+                boton(Icons.chevron_right, i + 1),
+                boton(Icons.last_page, jugadas.length),
+              ]),
+              if (evaluaciones.length < posiciones.length)
+                FilledButton(
+                  onPressed: analizando ? null : analizar,
+                  child: Text(analizando
+                      ? 'Analizando ${evaluaciones.length}/${posiciones.length}'
+                      : 'Analizar con Stockfish'),
+                )
+              else
+                Text('Tus errores: ${errores('??')} graves, ${errores('?')} '
+                    'errores, ${errores('?!')} inexactitudes'),
+              if (error != null) Text(error!),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget boton(IconData icono, int destino) => IconButton(
+        iconSize: 36,
+        icon: Icon(icono),
+        onPressed: destino < 0 || destino > jugadas.length || destino == i
+            ? null
+            : () => setState(() => i = destino),
+      );
+
+  Widget tablero(String fen) {
+    const piezas = {'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'};
+    final casillas = <String>[];
+    for (final c in fen.split(' ')[0].replaceAll('/', '').split('')) {
+      final vacias = int.tryParse(c);
+      casillas.addAll(vacias == null ? [c] : List.filled(vacias, ''));
+    }
+    final lado = MediaQuery.of(context).size.width / 8;
+    return GridView.count(
+      crossAxisCount: 8,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      children: List.generate(64, (n) {
+        final k = widget.partida.blancas ? n : 63 - n;
+        final p = casillas[k];
+        final blanca = p == p.toUpperCase();
+        return Container(
+          color: (k ~/ 8 + k % 8).isEven
+              ? const Color(0xFFEEEED2)
+              : const Color(0xFF769656),
+          alignment: Alignment.center,
+          child: p.isEmpty
+              ? null
+              : Text('${piezas[p.toLowerCase()]}\uFE0E',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                      fontSize: lado * 0.7,
+                      color: blanca ? Colors.white : Colors.black,
+                      shadows: const [Shadow(blurRadius: 3)])),
+        );
+      }),
+    );
+  }
+}
