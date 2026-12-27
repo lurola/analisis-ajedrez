@@ -235,6 +235,15 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             : () => setState(() => i = destino),
       );
 
+  // Android dibuja el peón como emoji e ignora el color del texto,
+  // así que cada figura se tiñe con un filtro.
+  Widget figura(String simbolo, double lado, Color color) => ColorFiltered(
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        child: Text('$simbolo\uFE0E',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontSize: lado * 0.7, color: Colors.black)),
+      );
+
   Widget tablero(String fen) {
     const piezas = {'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'};
     final casillas = <String>[];
@@ -268,12 +277,22 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         final pieza = Center(
           child: p.isEmpty
               ? null
-              : Text('${piezas[p.toLowerCase()]}\uFE0E',
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                      fontSize: lado * 0.7,
-                      color: blanca ? Colors.white : Colors.black,
-                      shadows: const [Shadow(blurRadius: 3)])),
+              : Stack(children: [
+                  // Borde negro para las piezas blancas.
+                  if (blanca)
+                    for (final d in const [
+                      Offset(-1.2, 0),
+                      Offset(1.2, 0),
+                      Offset(0, -1.2),
+                      Offset(0, 1.2)
+                    ])
+                      Transform.translate(
+                          offset: d,
+                          child: figura(piezas[p.toLowerCase()]!, lado,
+                              Colors.black)),
+                  figura(piezas[p.toLowerCase()]!, lado,
+                      blanca ? Colors.white : Colors.black),
+                ]),
         );
         return Container(
           decoration: BoxDecoration(
