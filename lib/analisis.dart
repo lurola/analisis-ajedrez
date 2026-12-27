@@ -33,6 +33,16 @@ final precisiones = ValueNotifier<Map<String, int>>({});
 String enEspanol(String san) => san.replaceAllMapped(RegExp('[KQRBN]'),
     (m) => const {'K': 'R', 'Q': 'D', 'R': 'T', 'B': 'A', 'N': 'C'}[m[0]]!);
 
+/// Fase de la partida según el turno y las piezas que quedan.
+String faseDe(String fen) {
+  final campos = fen.split(' ');
+  final mayores =
+      RegExp('[qrbn]', caseSensitive: false).allMatches(campos[0]).length;
+  return int.parse(campos.last) <= 10
+      ? 'Apertura'
+      : mayores <= 6 ? 'Final' : 'Medio juego';
+}
+
 /// Centipeones perdidos en la jugada n.
 int perdida(List<Eval> e, int n) =>
     (e[n - 1].$1 - e[n].$1) * (n.isOdd ? 1 : -1);

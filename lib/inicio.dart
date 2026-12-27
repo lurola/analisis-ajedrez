@@ -6,6 +6,7 @@ import 'detalle.dart';
 import 'entreno.dart';
 import 'modelos.dart';
 import 'resumen.dart';
+import 'tarjetas.dart';
 
 const usuarioInicial = 'lurola';
 
@@ -174,20 +175,47 @@ class _InicioState extends State<Inicio> {
 
   Widget estadisticas(List<Partida> p) {
     if (p.isEmpty) return const Center(child: Text('No hay partidas'));
+    int cuenta(String r) => p.where((x) => x.resultado == r).length;
     final derrotas = p.where((x) => x.resultado == 'Derrota').toList();
     return ListView(padding: const EdgeInsets.all(12), children: [
-      ...seccion('Por color', p, (x) => x.blancas ? 'Blancas' : 'Negras'),
-      ...seccion('Por ritmo', p, (x) => x.ritmo),
-      ...seccion('Aperturas con blancas',
-          p.where((x) => x.blancas).toList(), (x) => x.apertura),
-      ...seccion('Aperturas con negras',
-          p.where((x) => !x.blancas).toList(), (x) => x.apertura),
-      titulo('Cómo pierdes'),
-      for (final g in agrupar(derrotas, (x) => x.derrota))
-        barra(g.key, g.value.length / derrotas.length,
-            '${g.value.length} derrotas'),
+      Row(children: [
+        Dato('${cuenta('Victoria')}', 'victorias', const Color(0xFFD7E8CD)),
+        Dato('${cuenta('Tablas')}', 'tablas', const Color(0xFFFFD66B)),
+        Dato('${derrotas.length}', 'derrotas', const Color(0xFFFFB9A8)),
+      ]),
+      grupo('Por color', p, (x) => x.blancas ? 'Blancas' : 'Negras'),
+      grupo('Por ritmo', p, (x) => x.ritmo),
+      grupo('Aperturas con blancas', p.where((x) => x.blancas).toList(),
+          (x) => x.apertura),
+      grupo('Aperturas con negras', p.where((x) => !x.blancas).toList(),
+          (x) => x.apertura),
+      if (derrotas.isNotEmpty)
+        Tarjeta('Cómo pierdes', [
+          for (final g in agrupar(derrotas, (x) => x.derrota))
+            Barra(g.key, g.value.length / derrotas.length,
+                '${g.value.length}'),
+        ]),
     ]);
   }
+
+  // Tarjeta con el porcentaje de puntos de cada grupo; al tocar, sus partidas.
+  Widget grupo(
+          String nombre, List<Partida> p, String Function(Partida) clave) =>
+      Tarjeta(nombre, [
+        for (final g in agrupar(p, clave).take(6))
+          InkWell(
+            onTap: () => abrir(Scaffold(
+                appBar: AppBar(title: Text(g.key)),
+                body: SafeArea(child: lista(g.value)))),
+            child: Barra('${g.key} · ${g.value.length} ›', puntos(g.value),
+                '${(puntos(g.value) * 100).round()} %'),
+          ),
+      ]);
+
+  double puntos(List<Partida> p) =>
+      (p.where((x) => x.resultado == 'Victoria').length +
+          p.where((x) => x.resultado == 'Tablas').length / 2) /
+      p.length;
 
   // Grupos ordenados de más a menos partidas.
   List<MapEntry<String, List<Partida>>> agrupar(
@@ -200,44 +228,8 @@ class _InicioState extends State<Inicio> {
       ..sort((a, b) => b.value.length.compareTo(a.value.length));
   }
 
-  List<Widget> seccion(
-      String nombre, List<Partida> p, String Function(Partida) clave) {
-    return [
-      titulo(nombre),
-      for (final g in agrupar(p, clave).take(6)) fila(g.key, g.value),
-    ];
-  }
-
-  Widget fila(String nombre, List<Partida> p) {
-    final v = p.where((x) => x.resultado == 'Victoria').length;
-    final t = p.where((x) => x.resultado == 'Tablas').length;
-    final puntos = (v + t / 2) / p.length;
-    return InkWell(
-      onTap: () => abrir(Scaffold(
-          appBar: AppBar(title: Text(nombre)),
-          body: SafeArea(child: lista(p)))),
-      child: barra(nombre, puntos,
-          '${p.length} partidas, ${(puntos * 100).round()} % de puntos ›'),
-    );
-  }
-
   void abrir(Widget pagina) => Navigator.push(
       context, MaterialPageRoute(builder: (_) => pagina));
-
-  Widget titulo(String t) => Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: Text(t,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      );
-
-  Widget barra(String nombre, double valor, String detalle) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$nombre: $detalle'),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(value: valor, minHeight: 8),
-        ]),
-      );
 
   Widget lista(List<Partida> p, {Widget? cabecera}) {
     if (p.isEmpty) return const Center(child: Text('No hay partidas'));

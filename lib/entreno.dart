@@ -18,6 +18,7 @@ class Ejercicio {
   final String fen, mejor, rival;
   Ejercicio(this.fen, this.mejor, this.rival);
   String get id => '$fen $mejor';
+  String get fase => faseDe(fen);
 }
 
 // Tus errores y errores graves de las partidas ya analizadas.
