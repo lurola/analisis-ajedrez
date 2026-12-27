@@ -140,6 +140,13 @@ class _PaginaPartidaState extends State<PaginaPartida> {
   String nombre(int n) =>
       '${(n + 1) ~/ 2}${n.isOdd ? '.' : '...'} ${jugadas[n - 1]}${marca(n)}';
 
+  // Rojo: grave. Naranja: error. Amarillo: inexactitud.
+  Color colorError(String m) => switch (m) {
+        '??' => const Color(0xFFEF9A9A),
+        '?' => const Color(0xFFFFCC80),
+        _ => const Color(0xFFFFF59D),
+      };
+
   // Botones que llevan a cada una de tus jugadas marcadas.
   Widget listaErrores() => Wrap(spacing: 8, children: [
         for (var n = widget.partida.blancas ? 1 : 2;
@@ -149,6 +156,13 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             ChoiceChip(
               label: Text(nombre(n)),
               selected: i == n,
+              backgroundColor: colorError(marca(n)),
+              selectedColor: colorError(marca(n)),
+              labelStyle: const TextStyle(color: Colors.black),
+              checkmarkColor: Colors.black,
+              side: BorderSide(
+                  color: i == n ? Colors.black : Colors.black26,
+                  width: i == n ? 2 : 1),
               onSelected: (_) {
                 setState(() => i = n);
                 scroll.jumpTo(0);
