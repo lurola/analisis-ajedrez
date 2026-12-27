@@ -5,15 +5,26 @@ import 'analisis.dart';
 import 'modelos.dart';
 import 'tablero.dart';
 
+// Ejercicios que ya has resuelto moviendo tú la pieza.
+final resueltos = ValueNotifier<Set<String>>({});
+
+Future<void> marcarResuelto(String id) async {
+  resueltos.value = {...resueltos.value, id};
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setStringList('resueltos', resueltos.value.toList());
+}
+
 class Ejercicio {
   final String fen, mejor, rival;
   Ejercicio(this.fen, this.mejor, this.rival);
+  String get id => '$fen $mejor';
 }
 
 // Tus errores y errores graves de las partidas ya analizadas.
 Future<List<Ejercicio>> buscarEjercicios(List<Partida> partidas) async {
   final prefs = await SharedPreferences.getInstance();
   final lista = <Ejercicio>[];
+  resueltos.value = (prefs.getStringList('resueltos') ?? []).toSet();
   for (final p in partidas) {
     final e = cargar(prefs, p.id);
     if (e.length < 2) continue;
@@ -24,7 +35,7 @@ Future<List<Ejercicio>> buscarEjercicios(List<Partida> partidas) async {
       }
     }
   }
-  return lista..shuffle();
+  return lista;
 }
 
 class PaginaEntreno extends StatefulWidget {
@@ -51,6 +62,7 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
       } else if (origen != null) {
         if ('$origen$casilla' == e.mejor.substring(0, 4)) {
           resuelto = true;
+          marcarResuelto(e.id);
           if (!fallado) aciertos++;
           mensaje = '¡Correcto!';
         } else {
@@ -67,7 +79,8 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
     if (widget.ejercicios.isEmpty) {
       return Scaffold(
           appBar: AppBar(title: const Text('Entrenamiento')),
-          body: const Center(child: Text('Analiza antes algunas partidas')));
+          body: const Center(
+              child: Text('No hay ejercicios pendientes. Analiza más partidas')));
     }
     final e = widget.ejercicios[n];
     final blancas = e.fen.split(' ')[1] == 'w';
@@ -117,4 +130,59 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
       ),
     );
   }
+}
+
+class ListaEjercicios extends StatelessWidget {
+  final List<Partida> partidas;
+  const ListaEjercicios(this.partidas, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: precisiones,
+        builder: (context, _, __) => FutureBuilder<List<Ejercicio>>(
+          future: buscarEjercicios(partidas),
+          builder: (context, s) {
+            final lista = s.data ?? const <Ejercicio>[];
+            if (lista.isEmpty) {
+              return const Center(child: Text('Analiza antes algunas partidas'));
+            }
+            return ValueListenableBuilder<Set<String>>(
+              valueListenable: resueltos,
+              builder: (context, hechos, _) => Column(children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                      '${lista.where((e) => hechos.contains(e.id)).length} '
+                      'de ${lista.length} resueltos'),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: lista.length,
+                    itemBuilder: (context, i) {
+                      final e = lista[i];
+                      final hecho = hechos.contains(e.id);
+                      final campos = e.fen.split(' ');
+                      return ListTile(
+                        leading: Icon(
+                            hecho
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            color: hecho ? Colors.green : Colors.orange),
+                        title: Text('Contra ${e.rival}'),
+                        subtitle: Text('Jugada ${campos.last}, '
+                            '${campos[1] == 'w' ? 'blancas' : 'negras'}, '
+                            '${hecho ? 'resuelto' : 'pendiente'}'),
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => PaginaEntreno([e]))),
+                      );
+                    },
+                  ),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
 }

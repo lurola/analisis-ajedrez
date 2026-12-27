@@ -39,7 +39,7 @@ class _InicioState extends State<Inicio> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
       appBar: AppBar(
         title: const Text('Mis partidas'),
@@ -52,14 +52,18 @@ class _InicioState extends State<Inicio> {
               tooltip: 'Entrenar',
               icon: const Icon(Icons.fitness_center),
               onPressed: () async => abrir(PaginaEntreno(
-                  await buscarEjercicios(await filtradas())))),
+                  (await buscarEjercicios(await filtradas()))
+                      .where((e) => !resueltos.value.contains(e.id))
+                      .toList()
+                    ..shuffle()))),
           IconButton(icon: const Icon(Icons.refresh), onPressed: cargar)
         ],
-        bottom: const TabBar(
+        bottom: const TabBar(isScrollable: true,
             tabs: [
           Tab(text: 'Partidas'),
           Tab(text: 'Estadísticas'),
-          Tab(text: 'Patrones')
+          Tab(text: 'Patrones'),
+          Tab(text: 'Ejercicios')
         ]),
       ),
       body: SafeArea(
@@ -99,7 +103,10 @@ class _InicioState extends State<Inicio> {
                   ]),
                   Expanded(
                     child: TabBarView(
-                        children: [lista(p), estadisticas(p), Patrones(p)]),
+                        children: [lista(p), estadisticas(p),
+                        Patrones(p),
+                        ListaEjercicios(p)
+                      ]),
                   ),
                 ]);
               },
