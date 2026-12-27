@@ -11,12 +11,12 @@ void main() => runApp(MaterialApp(
     ));
 
 class Partida {
-  final String rival, resultado, ritmo, pgn;
+  final String rival, resultado, ritmo, pgn, apertura, derrota;
   final bool blancas;
   final DateTime fecha;
 
   Partida(this.rival, this.resultado, this.ritmo, this.pgn, this.blancas,
-      this.fecha);
+      this.fecha, this.apertura, this.derrota);
 
   factory Partida.desdeJson(Map<String, dynamic> j, String usuario) {
     final blancas = (j['white']['username'] as String).toLowerCase() == usuario;
@@ -34,8 +34,29 @@ class Partida {
       j['pgn'] ?? '',
       blancas,
       DateTime.fromMillisecondsSinceEpoch(j['end_time'] * 1000),
+      familia(j['eco']),
+      const {
+            'checkmated': 'Jaque mate',
+            'resigned': 'Abandono',
+            'timeout': 'Tiempo',
+            'abandoned': 'Desconexión',
+          }[r] ??
+          'Otra',
     );
   }
+}
+
+// Saca el nombre de la apertura de la URL que envía chess.com.
+String familia(String? url) {
+  if (url == null) return 'Sin clasificar';
+  final palabras = <String>[];
+  for (final p in url.split('/').last.split('-')) {
+    if (p.startsWith(RegExp(r'[0-9]'))) break;
+    palabras.add(p);
+    if (const {'Defense', 'Game', 'Opening', 'Gambit', 'Attack', 'System'}
+        .contains(p)) break;
+  }
+  return palabras.join(' ');
 }
 
 Future<Map<String, dynamic>> pedir(String url) async {
@@ -79,8 +100,14 @@ class _InicioState extends State<Inicio> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mis últimas 100 partidas')),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+      appBar: AppBar(
+        title: const Text('Mis últimas 100 partidas'),
+        bottom: const TabBar(
+            tabs: [Tab(text: 'Partidas'), Tab(text: 'Estadísticas')]),
+      ),
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -103,14 +130,75 @@ class _InicioState extends State<Inicio> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (s.hasError) return Center(child: Text('${s.error}'));
-                return lista(s.data!);
+                return TabBarView(
+                    children: [lista(s.data!), estadisticas(s.data!)]);
               },
             ),
           ),
         ]),
       ),
+      ),
     );
   }
+
+  Widget estadisticas(List<Partida> p) {
+    if (p.isEmpty) return const Center(child: Text('No hay partidas'));
+    final derrotas = p.where((x) => x.resultado == 'Derrota').toList();
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      ...seccion('Por color', p, (x) => x.blancas ? 'Blancas' : 'Negras'),
+      ...seccion('Por ritmo', p, (x) => x.ritmo),
+      ...seccion('Aperturas con blancas',
+          p.where((x) => x.blancas).toList(), (x) => x.apertura),
+      ...seccion('Aperturas con negras',
+          p.where((x) => !x.blancas).toList(), (x) => x.apertura),
+      titulo('Cómo pierdes'),
+      for (final g in agrupar(derrotas, (x) => x.derrota))
+        barra(g.key, g.value.length / derrotas.length,
+            '${g.value.length} derrotas'),
+    ]);
+  }
+
+  // Grupos ordenados de más a menos partidas.
+  List<MapEntry<String, List<Partida>>> agrupar(
+      List<Partida> p, String Function(Partida) clave) {
+    final m = <String, List<Partida>>{};
+    for (final x in p) {
+      m.putIfAbsent(clave(x), () => []).add(x);
+    }
+    return m.entries.toList()
+      ..sort((a, b) => b.value.length.compareTo(a.value.length));
+  }
+
+  List<Widget> seccion(
+      String nombre, List<Partida> p, String Function(Partida) clave) {
+    return [
+      titulo(nombre),
+      for (final g in agrupar(p, clave).take(6)) fila(g.key, g.value),
+    ];
+  }
+
+  Widget fila(String nombre, List<Partida> p) {
+    final v = p.where((x) => x.resultado == 'Victoria').length;
+    final t = p.where((x) => x.resultado == 'Tablas').length;
+    final puntos = (v + t / 2) / p.length;
+    return barra(nombre, puntos,
+        '${p.length} partidas, ${(puntos * 100).round()} % de puntos');
+  }
+
+  Widget titulo(String t) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Text(t,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      );
+
+  Widget barra(String nombre, double valor, String detalle) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$nombre: $detalle'),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: valor, minHeight: 8),
+        ]),
+      );
 
   Widget lista(List<Partida> p) {
     if (p.isEmpty) return const Center(child: Text('No hay partidas'));
