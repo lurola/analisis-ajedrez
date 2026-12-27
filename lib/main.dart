@@ -12,6 +12,9 @@ void main() => runApp(MaterialApp(
       home: const Inicio(),
     ));
 
+// Identificadores de las partidas con el análisis completo.
+final analizadas = ValueNotifier<Set<String>>({});
+
 class Partida {
   final String rival, resultado, ritmo, pgn, apertura, derrota, id;
   final bool blancas;
@@ -75,6 +78,10 @@ Future<List<Partida>> ultimasPartidas(String usuario) async {
   final u = usuario.trim().toLowerCase();
   final prefs = await SharedPreferences.getInstance();
   final clave = 'partidas:$u';
+  analizadas.value = {
+    for (final k in prefs.getKeys())
+      if (k.startsWith('completa:')) k.substring('completa:'.length)
+  };
   final guardadas = (jsonDecode(prefs.getString(clave) ?? '[]') as List)
       .cast<Map<String, dynamic>>();
   List<Partida> convertir(List<Map<String, dynamic>> l) =>
@@ -267,6 +274,12 @@ class _InicioState extends State<Inicio> {
             final x = p[i];
             return ListTile(
               onTap: () => abrir(PaginaPartida(x)),
+              trailing: ValueListenableBuilder<Set<String>>(
+                valueListenable: analizadas,
+                builder: (context, ids, _) => ids.contains(x.id)
+                    ? const Icon(Icons.analytics, semanticLabel: 'Analizada')
+                    : const SizedBox.shrink(),
+              ),
               leading: Icon(Icons.circle,
                   color: x.resultado == 'Victoria'
                       ? Colors.green
