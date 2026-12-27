@@ -8,6 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Comprobar archivos
+        run: |
+          git ls-files
+          grep -q "lurola" lib/main.dart || { echo "lib/main.dart falta o no es el correcto"; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
