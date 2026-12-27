@@ -94,7 +94,10 @@ class _InicioState extends State<Inicio> {
   final campo = TextEditingController(text: usuarioInicial);
   late Future<List<Partida>> futuro = ultimasPartidas(usuarioInicial);
 
+  String? ritmo; // null = todos
+
   void cargar() => setState(() {
+        ritmo = null;
         futuro = ultimasPartidas(campo.text);
       });
 
@@ -130,8 +133,24 @@ class _InicioState extends State<Inicio> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (s.hasError) return Center(child: Text('${s.error}'));
-                return TabBarView(
-                    children: [lista(s.data!), estadisticas(s.data!)]);
+                final todas = s.data!;
+                final p = todas
+                    .where((x) => ritmo == null || x.ritmo == ritmo)
+                    .toList();
+                return Column(children: [
+                  Wrap(spacing: 8, children: [
+                    for (final r in <String?>[null, ...todas.map((x) => x.ritmo).toSet()])
+                      ChoiceChip(
+                        label: Text(r ?? 'todos'),
+                        selected: ritmo == r,
+                        onSelected: (_) => setState(() => ritmo = r),
+                      ),
+                  ]),
+                  Expanded(
+                    child: TabBarView(
+                        children: [lista(p), estadisticas(p)]),
+                  ),
+                ]);
               },
             ),
           ),
