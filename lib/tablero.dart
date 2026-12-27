@@ -100,8 +100,7 @@ class Tablero extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: ClipRRect(
-          borderRadius: BorderRadius.circular(18), child: rejilla),
+      child: rejilla,
     );
   }
 }
