@@ -61,12 +61,13 @@ class Patrones extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: precisiones,
-        builder: (context, _, __) => FutureBuilder(
+        builder: (context, _, __) =>
+            FutureBuilder<List<(String, List<String>)>>(
           future: patrones(partidas),
           builder: (context, s) => ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              for (final (titulo, filas) in s.data ?? []) ...[
+              for (final (titulo, filas) in s.data ?? const <(String, List<String>)>[]) ...[
                 Text(titulo,
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.bold)),
