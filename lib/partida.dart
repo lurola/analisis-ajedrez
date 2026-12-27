@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stockfish/stockfish.dart';
 import 'main.dart';
 
@@ -83,6 +84,21 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       jugadas.add(san);
       posiciones.add(juego.fen);
     }
+    cargarAnalisis();
+  }
+
+  String get clave => 'analisis12:${widget.partida.id}';
+
+  Future<void> cargarAnalisis() async {
+    final prefs = await SharedPreferences.getInstance();
+    final datos = prefs.getStringList(clave);
+    if (datos == null || !mounted || evaluaciones.isNotEmpty) return;
+    setState(() {
+      for (final d in datos) {
+        final p = d.split(',');
+        evaluaciones.add((int.parse(p[0]), p[1]));
+      }
+    });
   }
 
   Future<void> analizar() async {
@@ -99,7 +115,12 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             : juego.in_draw || juego.in_stalemate
                 ? (0, '')
                 : await Motor.evaluar(fen);
-        if (mounted) setState(() => evaluaciones.add(e));
+        if (!mounted) break;
+        setState(() => evaluaciones.add(e));
+        // Se guarda cada paso: si sales a medias, luego continúa.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(
+            clave, [for (final x in evaluaciones) '${x.$1},${x.$2}']);
       }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -191,6 +212,13 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       final vacias = int.tryParse(c);
       casillas.addAll(vacias == null ? [c] : List.filled(vacias, ''));
     }
+    final antes = <String>[];
+    if (i > 0) {
+      for (final c in posiciones[i - 1].split(' ')[0].replaceAll('/', '').split('')) {
+        final vacias = int.tryParse(c);
+        antes.addAll(vacias == null ? [c] : List.filled(vacias, ''));
+      }
+    }
     final lado = MediaQuery.of(context).size.width / 8;
     return GridView.count(
       crossAxisCount: 8,
@@ -201,11 +229,13 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         final k = widget.partida.blancas ? n : 63 - n;
         final p = casillas[k];
         final blanca = p == p.toUpperCase();
-        return Container(
-          color: (k ~/ 8 + k % 8).isEven
-              ? const Color(0xFFEEEED2)
-              : const Color(0xFF769656),
-          alignment: Alignment.center,
+        final clara = (k ~/ 8 + k % 8).isEven;
+        final movida = i > 0 && antes[k] != p;
+        final letra = TextStyle(
+            fontSize: lado * 0.22,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87);
+        final pieza = Center(
           child: p.isEmpty
               ? null
               : Text('${piezas[p.toLowerCase()]}\uFE0E',
@@ -214,6 +244,29 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                       fontSize: lado * 0.7,
                       color: blanca ? Colors.white : Colors.black,
                       shadows: const [Shadow(blurRadius: 3)])),
+        );
+        return Container(
+          decoration: BoxDecoration(
+            color: movida
+                ? const Color(0xFFF6F669)
+                : clara
+                    ? const Color(0xFFEEEED2)
+                    : const Color(0xFF769656),
+            border: Border.all(color: Colors.black38, width: 0.5),
+          ),
+          child: Stack(children: [
+            pieza,
+            if (n % 8 == 0)
+              Positioned(
+                  left: 2,
+                  top: 1,
+                  child: Text('${8 - k ~/ 8}', style: letra)),
+            if (n >= 56)
+              Positioned(
+                  right: 2,
+                  bottom: 0,
+                  child: Text('abcdefgh'[k % 8], style: letra)),
+          ]),
         );
       }),
     );
