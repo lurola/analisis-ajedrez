@@ -26,6 +26,8 @@ jobs:
       - name: Permiso de internet
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
+      - name: Arreglar el plugin de Stockfish
+        run: sed -i 's/jcenter()/mavenCentral()/g' "$PUB_CACHE"/hosted/pub.dev/stockfish-1.8.1/android/build.gradle
       - run: flutter build apk --release --target-platform android-arm64
       - name: Comprobar firma
         run: |
