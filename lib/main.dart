@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'partida.dart';
 
 const usuarioInicial = 'lurola';
@@ -12,12 +13,12 @@ void main() => runApp(MaterialApp(
     ));
 
 class Partida {
-  final String rival, resultado, ritmo, pgn, apertura, derrota;
+  final String rival, resultado, ritmo, pgn, apertura, derrota, id;
   final bool blancas;
   final DateTime fecha;
 
   Partida(this.rival, this.resultado, this.ritmo, this.pgn, this.blancas,
-      this.fecha, this.apertura, this.derrota);
+      this.fecha, this.apertura, this.derrota, this.id);
 
   factory Partida.desdeJson(Map<String, dynamic> j, String usuario) {
     final blancas = (j['white']['username'] as String).toLowerCase() == usuario;
@@ -43,6 +44,7 @@ class Partida {
             'abandoned': 'Desconexión',
           }[r] ??
           'Otra',
+      j['url'],
     );
   }
 }
@@ -68,21 +70,42 @@ Future<Map<String, dynamic>> pedir(String url) async {
   return jsonDecode(utf8.decode(r.bodyBytes));
 }
 
+// Usa lo guardado y pide a chess.com solo las partidas posteriores.
 Future<List<Partida>> ultimasPartidas(String usuario) async {
   final u = usuario.trim().toLowerCase();
-  final archivos =
-      await pedir('https://api.chess.com/pub/player/$u/games/archives');
-  final partidas = <Partida>[];
-  // Del mes más reciente al más antiguo, una petición cada vez.
-  for (final mes in (archivos['archives'] as List).reversed) {
-    final datos = await pedir(mes);
-    for (final j in (datos['games'] as List).reversed) {
-      if (j['rules'] != 'chess') continue;
-      partidas.add(Partida.desdeJson(j, u));
-      if (partidas.length == 100) return partidas;
+  final prefs = await SharedPreferences.getInstance();
+  final clave = 'partidas:$u';
+  final guardadas = (jsonDecode(prefs.getString(clave) ?? '[]') as List)
+      .cast<Map<String, dynamic>>();
+  List<Partida> convertir(List<Map<String, dynamic>> l) =>
+      [for (final j in l) Partida.desdeJson(j, u)];
+  final ultima = guardadas.isEmpty ? 0 : guardadas.first['end_time'] as int;
+  final nuevas = <Map<String, dynamic>>[];
+  try {
+    final archivos =
+        await pedir('https://api.chess.com/pub/player/$u/games/archives');
+    meses:
+    for (final mes in (archivos['archives'] as List).reversed) {
+      final datos = await pedir(mes);
+      for (final j in (datos['games'] as List).reversed) {
+        if (j['end_time'] <= ultima) break meses;
+        if (j['rules'] != 'chess') continue;
+        nuevas.add({
+          for (final k in ['url', 'white', 'black', 'time_class', 'pgn',
+              'end_time', 'eco'])
+            k: j[k]
+        });
+        if (nuevas.length == 100) break meses;
+      }
     }
+  } catch (e) {
+    // Sin conexión se muestra lo guardado.
+    if (guardadas.isEmpty) rethrow;
+    return convertir(guardadas);
   }
-  return partidas;
+  final todas = [...nuevas, ...guardadas].take(100).toList();
+  await prefs.setString(clave, jsonEncode(todas));
+  return convertir(todas);
 }
 
 class Inicio extends StatefulWidget {
@@ -109,6 +132,9 @@ class _InicioState extends State<Inicio> {
       child: Scaffold(
       appBar: AppBar(
         title: const Text('Mis últimas 100 partidas'),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: cargar)
+        ],
         bottom: const TabBar(
             tabs: [Tab(text: 'Partidas'), Tab(text: 'Estadísticas')]),
       ),
