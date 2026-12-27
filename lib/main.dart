@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'partida.dart';
 
 const usuarioInicial = 'lurola';
 
@@ -200,9 +201,17 @@ class _InicioState extends State<Inicio> {
     final v = p.where((x) => x.resultado == 'Victoria').length;
     final t = p.where((x) => x.resultado == 'Tablas').length;
     final puntos = (v + t / 2) / p.length;
-    return barra(nombre, puntos,
-        '${p.length} partidas, ${(puntos * 100).round()} % de puntos');
+    return InkWell(
+      onTap: () => abrir(Scaffold(
+          appBar: AppBar(title: Text(nombre)),
+          body: SafeArea(child: lista(p)))),
+      child: barra(nombre, puntos,
+          '${p.length} partidas, ${(puntos * 100).round()} % de puntos ›'),
+    );
   }
+
+  void abrir(Widget pagina) => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => pagina));
 
   Widget titulo(String t) => Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -231,6 +240,7 @@ class _InicioState extends State<Inicio> {
           itemBuilder: (context, i) {
             final x = p[i];
             return ListTile(
+              onTap: () => abrir(PaginaPartida(x)),
               leading: Icon(Icons.circle,
                   color: x.resultado == 'Victoria'
                       ? Colors.green
