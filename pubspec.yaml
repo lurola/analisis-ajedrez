@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
+  chess: ^0.8.1
+  stockfish: ^1.8.1
 
 flutter:
   uses-material-design: true
