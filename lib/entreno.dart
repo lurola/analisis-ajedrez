@@ -172,6 +172,13 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
     });
   }
 
+  Widget figura(String simbolo, double lado, Color color) => ColorFiltered(
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        child: Text('$simbolo\uFE0E',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontSize: lado * 0.7, color: Colors.black)),
+      );
+
   @override
   Widget build(BuildContext context) {
     if (widget.ejercicios.isEmpty) {
@@ -184,6 +191,10 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
     final blancas = e.fen.split(' ')[1] == 'w';
     final lado = MediaQuery.of(context).size.width / 8;
     const piezas = {'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'};
+    final coordenada = TextStyle(
+        fontSize: lado * 0.22,
+        fontWeight: FontWeight.bold,
+        color: Colors.black87);
     return Scaffold(
       appBar: AppBar(title: Text('Contra ${e.rival}')),
       body: SafeArea(
@@ -212,21 +223,37 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
                   child: Stack(children: [
                     if (p != null)
                       Center(
-                        child: ColorFiltered(
-                          colorFilter: ColorFilter.mode(
+                        child: Stack(children: [
+                          if (p.color == ch.Color.WHITE)
+                            for (final d in const [
+                              Offset(-1.2, 0),
+                              Offset(1.2, 0),
+                              Offset(0, -1.2),
+                              Offset(0, 1.2)
+                            ])
+                              Transform.translate(
+                                  offset: d,
+                                  child: figura(piezas[p.type.name]!, lado,
+                                      Colors.black)),
+                          figura(
+                              piezas[p.type.name]!,
+                              lado,
                               p.color == ch.Color.WHITE
                                   ? Colors.white
-                                  : Colors.black,
-                              BlendMode.srcIn),
-                          child: Text('${piezas[p.type.name]}\uFE0E',
-                              textScaler: TextScaler.noScaling,
-                              style: TextStyle(
-                                  fontSize: lado * 0.75, color: Colors.black)),
-                        ),
+                                  : Colors.black),
+                        ]),
                       ),
-                    Text(casilla,
-                        style: const TextStyle(
-                            fontSize: 9, color: Colors.black87)),
+                    // Coordenadas solo en los bordes, como en el detalle.
+                    if (i % 8 == 0)
+                      Positioned(
+                          left: 2,
+                          top: 1,
+                          child: Text(casilla[1], style: coordenada)),
+                    if (i >= 56)
+                      Positioned(
+                          right: 2,
+                          bottom: 0,
+                          child: Text(casilla[0], style: coordenada)),
                   ]),
                 ),
               );
