@@ -47,10 +47,15 @@ jobs:
             <foreground android:drawable="@drawable/icono_lupa"/>
           </adaptive-icon>
           EOF
+      - name: Empaquetar solo arm64
+        run: |
+          echo 'android { packaging { jniLibs { excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**") } } }' >> android/app/build.gradle.kts
       - run: flutter pub get
       - name: Arreglar el plugin de Stockfish
         run: sed -i 's/jcenter()/mavenCentral()/g' "$PUB_CACHE"/hosted/pub.dev/stockfish-1.8.1/android/build.gradle
       - run: flutter build apk --release --target-platform android-arm64
+      - name: Comprobar contenido del APK
+        run: unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'lib/'
       - name: Comprobar firma
         run: |
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
