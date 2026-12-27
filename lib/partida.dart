@@ -208,6 +208,13 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       body: SafeArea(
         child: ListView(controller: scroll, children: [
           tablero(posiciones[i]),
+          // Justo bajo el tablero, que tiene altura fija.
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            boton(Icons.first_page, 0),
+            boton(Icons.chevron_left, i - 1),
+            boton(Icons.chevron_right, i + 1),
+            boton(Icons.last_page, jugadas.length),
+          ]),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Column(children: [
@@ -215,12 +222,6 @@ class _PaginaPartidaState extends State<PaginaPartida> {
               if (mejor.length >= 4)
                 Text('Mejor era ${mejor.substring(0, 2)} → '
                     '${mejor.substring(2, 4)}'),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                boton(Icons.first_page, 0),
-                boton(Icons.chevron_left, i - 1),
-                boton(Icons.chevron_right, i + 1),
-                boton(Icons.last_page, jugadas.length),
-              ]),
               if (evaluaciones.length < posiciones.length)
                 FilledButton(
                   onPressed: analizando ? null : analizar,
