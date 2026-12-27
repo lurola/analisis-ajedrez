@@ -64,6 +64,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
   final posiciones = <String>[];
   final evaluaciones = <(int, String)>[];
   int i = 0;
+  final scroll = ScrollController();
   bool analizando = false;
   String? error;
 
@@ -99,6 +100,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         evaluaciones.add((int.parse(p[0]), p[1]));
       }
     });
+    if (evaluaciones.length == posiciones.length) await marcarCompleta();
   }
 
   Future<void> analizar() async {
@@ -121,12 +123,38 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList(
             clave, [for (final x in evaluaciones) '${x.$1},${x.$2}']);
+        if (evaluaciones.length == posiciones.length) await marcarCompleta();
       }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }
     if (mounted) setState(() => analizando = false);
   }
+
+  Future<void> marcarCompleta() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('completa:${widget.partida.id}', true);
+    analizadas.value = {...analizadas.value, widget.partida.id};
+  }
+
+  String nombre(int n) =>
+      '${(n + 1) ~/ 2}${n.isOdd ? '.' : '...'} ${jugadas[n - 1]}${marca(n)}';
+
+  // Botones que llevan a cada una de tus jugadas marcadas.
+  Widget listaErrores() => Wrap(spacing: 8, children: [
+        for (var n = widget.partida.blancas ? 1 : 2;
+            n <= jugadas.length;
+            n += 2)
+          if (marca(n) != '')
+            ChoiceChip(
+              label: Text(nombre(n)),
+              selected: i == n,
+              onSelected: (_) {
+                setState(() => i = n);
+                scroll.jumpTo(0);
+              },
+            ),
+      ]);
 
   // Marca de la jugada n (la que lleva a la posición n).
   String marca(int n) {
@@ -154,7 +182,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
   Widget build(BuildContext context) {
     var info = i == 0
         ? 'Posición inicial'
-        : '${(i + 1) ~/ 2}${i.isOdd ? '.' : '...'} ${jugadas[i - 1]}${marca(i)}';
+        : nombre(i);
     if (i < evaluaciones.length) {
       info += '   (${(evaluaciones[i].$1 / 100).toStringAsFixed(1)})';
     }
@@ -164,7 +192,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
     return Scaffold(
       appBar: AppBar(title: Text('Contra ${widget.partida.rival}')),
       body: SafeArea(
-        child: ListView(children: [
+        child: ListView(controller: scroll, children: [
           tablero(posiciones[i]),
           Padding(
             padding: const EdgeInsets.all(12),
@@ -186,9 +214,11 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                       ? 'Analizando ${evaluaciones.length}/${posiciones.length}'
                       : 'Analizar con Stockfish'),
                 )
-              else
+              else ...[
                 Text('Tus errores: ${errores('??')} graves, ${errores('?')} '
                     'errores, ${errores('?!')} inexactitudes'),
+                listaErrores(),
+              ],
               if (error != null) Text(error!),
             ]),
           ),
