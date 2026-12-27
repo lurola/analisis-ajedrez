@@ -14,7 +14,7 @@ class _PaginaColaState extends State<PaginaCola> {
   String estado = 'Elige cuántas de las últimas partidas analizar';
   double avance = 0;
 
-  Future<void> analizar(int cuantas) async {
+  Future<void> analizarLote(int cuantas) async {
     setState(() => activa = true);
     final lote = widget.partidas.take(cuantas).toList();
     try {
@@ -61,7 +61,7 @@ class _PaginaColaState extends State<PaginaCola> {
                 Wrap(spacing: 12, children: [
                   for (final n in [10, 20])
                     FilledButton(
-                        onPressed: () => analizar(n),
+                        onPressed: () => analizarLote(n),
                         child: Text('Últimas $n')),
                 ]),
               const SizedBox(height: 12),
