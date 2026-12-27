@@ -11,10 +11,21 @@ class Motor {
   static Completer<void>? _fin;
   static int _cp = 0;
   static String _mejor = '';
+  static List<String> _pv = [];
   static Future<void> _cola = Future.value();
 
   static Future<(int, String)> evaluar(String fen) {
     final r = _cola.then((_) => _evaluar(fen));
+    _cola = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  // Continuación que espera el motor después de la jugada [mejor].
+  static Future<List<String>> variante(String fen, String mejor) {
+    final r = _cola.then((_) async {
+      await _evaluar('$fen moves $mejor');
+      return List<String>.of(_pv);
+    });
     _cola = r.then((_) {}, onError: (_) {});
     return r;
   }
@@ -31,6 +42,7 @@ class Motor {
     }
     _cp = 0;
     _mejor = '';
+    _pv = [];
     _fin = Completer();
     _sf!.stdin = 'position fen $fen';
     _sf!.stdin = 'go depth 12';
@@ -45,6 +57,8 @@ class Motor {
       final n = int.parse(m[2]!);
       _cp = m[1] == 'cp' ? n.clamp(-1000, 1000) : (n > 0 ? 1000 : -1000);
     }
+    final pv = RegExp(r' pv (.+)$').firstMatch(linea);
+    if (pv != null) _pv = pv[1]!.trim().split(' ');
     if (linea.startsWith('bestmove')) {
       _mejor = linea.split(' ')[1];
       if (!(_fin?.isCompleted ?? true)) _fin!.complete();
@@ -64,6 +78,9 @@ class _PaginaPartidaState extends State<PaginaPartida> {
   final posiciones = <String>[];
   final evaluaciones = <(int, String)>[];
   int i = 0;
+  int paso = 0; // 0 = tu partida; 1.. = jugada de la línea recomendada
+  List<String> linea = [];
+  bool buscando = false;
   final scroll = ScrollController();
   bool analizando = false;
   String? error;
@@ -164,11 +181,45 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                   color: i == n ? Colors.black : Colors.black26,
                   width: i == n ? 2 : 1),
               onSelected: (_) {
-                setState(() => i = n);
+                setState(() {
+                  i = n;
+                  paso = 0;
+                });
                 scroll.jumpTo(0);
               },
             ),
       ]);
+
+  Future<void> cargarLinea(String mejor) async {
+    final n = i;
+    setState(() => buscando = true);
+    try {
+      final resto = await Motor.variante(posiciones[n - 1], mejor);
+      if (mounted && i == n) {
+        setState(() {
+          linea = [mejor, ...resto.take(5)];
+          paso = 1;
+        });
+        scroll.jumpTo(0);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+    if (mounted) setState(() => buscando = false);
+  }
+
+  // Posición tras las primeras jugadas de la línea recomendada.
+  String posicionLinea() {
+    final juego = ch.Chess.fromFEN(posiciones[i - 1]);
+    for (final m in linea.take(paso - 1)) {
+      juego.move({
+        'from': m.substring(0, 2),
+        'to': m.substring(2, 4),
+        if (m.length == 5) 'promotion': m[4],
+      });
+    }
+    return juego.fen;
+  }
 
   // Marca de la jugada n (la que lleva a la posición n).
   String marca(int n) {
@@ -207,7 +258,9 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       appBar: AppBar(title: Text('Contra ${widget.partida.rival}')),
       body: SafeArea(
         child: ListView(controller: scroll, children: [
-          tablero(posiciones[i]),
+          paso > 0
+              ? tablero(posicionLinea(), linea[paso - 1])
+              : tablero(posiciones[i]),
           // Justo bajo el tablero, que tiene altura fija.
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             boton(Icons.first_page, 0),
@@ -220,8 +273,34 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             child: Column(children: [
               Text(info, style: const TextStyle(fontSize: 18)),
               if (mejor.length >= 4)
-                Text('Mejor era ${mejor.substring(0, 2)} → '
-                    '${mejor.substring(2, 4)}'),
+                FilledButton.tonalIcon(
+                  icon: Icon(paso > 0 ? Icons.undo : Icons.visibility),
+                  label: Text(paso > 0
+                      ? 'Volver a tu jugada'
+                      : buscando
+                          ? 'Calculando…'
+                          : 'Mejor era ${mejor.substring(0, 2)} → '
+                              '${mejor.substring(2, 4)}'),
+                  onPressed: buscando
+                      ? null
+                      : paso > 0
+                          ? () => setState(() => paso = 0)
+                          : () => cargarLinea(mejor),
+                ),
+              if (paso > 0)
+                Wrap(spacing: 8, children: [
+                  for (var k = 0; k < linea.length; k++)
+                    ChoiceChip(
+                      label: Text('${k.isEven ? 'Tú' : 'Rival'}: '
+                          '${linea[k].substring(0, 2)} → '
+                          '${linea[k].substring(2, 4)}'),
+                      selected: paso == k + 1,
+                      onSelected: (_) {
+                        setState(() => paso = k + 1);
+                        scroll.jumpTo(0);
+                      },
+                    ),
+                ]),
               if (evaluaciones.length < posiciones.length)
                 FilledButton(
                   onPressed: analizando ? null : analizar,
@@ -247,7 +326,10 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         icon: Icon(icono),
         onPressed: destino < 0 || destino > jugadas.length || destino == i
             ? null
-            : () => setState(() => i = destino),
+            : () => setState(() {
+                  i = destino;
+                  paso = 0;
+                }),
       );
 
   // Android dibuja el peón como emoji e ignora el color del texto,
@@ -259,13 +341,18 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             style: TextStyle(fontSize: lado * 0.7, color: Colors.black)),
       );
 
-  Widget tablero(String fen) {
+  // Con [jugada] (por ejemplo "d1b3") se dibuja la pieza sombreada en destino.
+  Widget tablero(String fen, [String? jugada]) {
     const piezas = {'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'};
     final casillas = <String>[];
     for (final c in fen.split(' ')[0].replaceAll('/', '').split('')) {
       final vacias = int.tryParse(c);
       casillas.addAll(vacias == null ? [c] : List.filled(vacias, ''));
     }
+    int casilla(int pos) =>
+        (8 - int.parse(jugada![pos + 1])) * 8 + 'abcdefgh'.indexOf(jugada[pos]);
+    final origen = jugada == null ? -1 : casilla(0);
+    final destino = jugada == null ? -1 : casilla(2);
     final antes = <String>[];
     if (i > 0) {
       for (final c in posiciones[i - 1].split(' ')[0].replaceAll('/', '').split('')) {
@@ -281,10 +368,17 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       physics: const NeverScrollableScrollPhysics(),
       children: List.generate(64, (n) {
         final k = widget.partida.blancas ? n : 63 - n;
-        final p = casillas[k];
+        final sombra = k == destino;
+        var p = casillas[k];
+        if (sombra) {
+          p = casillas[origen];
+          if (jugada!.length == 5) {
+            p = p == 'P' ? jugada[4].toUpperCase() : jugada[4];
+          }
+        }
         final blanca = p == p.toUpperCase();
         final clara = (k ~/ 8 + k % 8).isEven;
-        final movida = i > 0 && antes[k] != p;
+        final movida = jugada == null && i > 0 && antes[k] != p;
         final letra = TextStyle(
             fontSize: lado * 0.22,
             fontWeight: FontWeight.bold,
@@ -311,7 +405,9 @@ class _PaginaPartidaState extends State<PaginaPartida> {
         );
         return Container(
           decoration: BoxDecoration(
-            color: movida
+            color: k == origen || k == destino
+                ? const Color(0xFF82C7E8)
+                : movida
                 ? const Color(0xFFF6F669)
                 : clara
                     ? const Color(0xFFEEEED2)
@@ -319,7 +415,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             border: Border.all(color: Colors.black38, width: 0.5),
           ),
           child: Stack(children: [
-            pieza,
+            Opacity(opacity: sombra ? 0.5 : 1, child: pieza),
             if (n % 8 == 0)
               Positioned(
                   left: 2,
