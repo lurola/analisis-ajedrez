@@ -88,6 +88,13 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
       appBar: AppBar(title: Text('Contra ${e.rival}')),
       body: SafeArea(
         child: ListView(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: LinearProgressIndicator(
+                value: (n + 1) / widget.ejercicios.length,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4)),
+          ),
           Tablero(e.fen,
               blancas: blancas,
               origen: origen,
@@ -96,10 +103,16 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Column(children: [
-              Text('Juegan ${blancas ? 'blancas' : 'negras'}. $mensaje',
-                  textAlign: TextAlign.center),
-              Text('${n + 1} de ${widget.ejercicios.length}, '
-                  '$aciertos a la primera'),
+              Card(
+                color: const Color(0xFFD7E8CD),
+                child: ListTile(
+                  title: Text(mensaje),
+                  subtitle: Text(
+                      'Juegan ${blancas ? 'blancas' : 'negras'}. '
+                      '${n + 1} de ${widget.ejercicios.length}, '
+                      '$aciertos a la primera'),
+                ),
+              ),
               const SizedBox(height: 8),
               Wrap(spacing: 12, children: [
                 OutlinedButton(

@@ -19,7 +19,7 @@ class Tablero extends StatelessWidget {
   Widget build(BuildContext context) {
     final juego = ch.Chess.fromFEN(fen);
     final previo = anterior == null ? null : ch.Chess.fromFEN(anterior!);
-    final lado = MediaQuery.of(context).size.width / 8;
+    final lado = (MediaQuery.of(context).size.width - 24) / 8;
     final coordenada = TextStyle(
         fontSize: lado * 0.22,
         fontWeight: FontWeight.bold,
@@ -32,7 +32,7 @@ class Tablero extends StatelessWidget {
               textScaler: TextScaler.noScaling,
               style: TextStyle(fontSize: lado * 0.7, color: Colors.black)),
         );
-    return GridView.count(
+    final rejilla = GridView.count(
       crossAxisCount: 8,
       shrinkWrap: true,
       padding: EdgeInsets.zero,
@@ -97,6 +97,11 @@ class Tablero extends StatelessWidget {
           ),
         );
       }),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: ClipRRect(
+          borderRadius: BorderRadius.circular(18), child: rejilla),
     );
   }
 }

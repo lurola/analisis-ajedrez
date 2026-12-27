@@ -165,13 +165,19 @@ class _PaginaPartidaState extends State<PaginaPartida> {
               fantasma: paso > 0 ? linea[paso - 1] : null,
               origen: elegida,
               alTocar: paso > 0 ? null : tocar),
-          BarraEvaluacion(libre != null
-              ? evalLibre
-              : i < evaluaciones.length
-                  ? evaluaciones[i].$1
-                  : null),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: BarraEvaluacion(libre != null
+                  ? evalLibre
+                  : i < evaluaciones.length
+                      ? evaluaciones[i].$1
+                      : null),
+            ),
+          ),
           // Justo bajo el tablero, que tiene altura fija.
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             boton(Icons.first_page, 0),
             boton(Icons.chevron_left, i - 1),
             boton(Icons.chevron_right, i + 1),
@@ -227,7 +233,11 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                 if (evaluaciones.length > 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Grafica([for (final e in evaluaciones) e.$1], i, ir),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Grafica(
+                          [for (final e in evaluaciones) e.$1], i, ir),
+                    ),
                   ),
                 listaErrores(),
               ],
@@ -239,8 +249,14 @@ class _PaginaPartidaState extends State<PaginaPartida> {
     );
   }
 
-  Widget boton(IconData icono, int destino) => IconButton(
-        iconSize: 36,
+  Widget boton(IconData icono, int destino) => IconButton.filled(
+        style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF446732),
+            fixedSize: const Size(76, 48),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16))),
+        iconSize: 30,
         icon: Icon(icono),
         onPressed: destino < 0 || destino > jugadas.length
             ? null
