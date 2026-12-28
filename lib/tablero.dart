@@ -5,7 +5,7 @@ class Tablero extends StatelessWidget {
   final String fen;
   final bool blancas;
   final String? anterior, fantasma; // fantasma: "d1b3"
-  final String? origen;
+  final String? origen, pista;
   final void Function(String)? alTocar;
   const Tablero(this.fen,
       {super.key,
@@ -13,6 +13,7 @@ class Tablero extends StatelessWidget {
       this.anterior,
       this.fantasma,
       this.origen,
+      this.pista,
       this.alTocar});
 
   @override
@@ -57,7 +58,9 @@ class Tablero extends StatelessWidget {
           onTap: alTocar == null ? null : () => alTocar!(casilla),
           child: Container(
             decoration: BoxDecoration(
-              color: azul
+              color: pista == casilla && !azul
+                  ? const Color(0xFFFFB74D)
+                  : azul
                   ? const Color(0xFF82C7E8)
                   : movida
                       ? const Color(0xFFF6F669)

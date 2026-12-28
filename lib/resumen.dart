@@ -56,7 +56,7 @@ class Patrones extends StatelessWidget {
 
   Future<void> entrenar(BuildContext context, String fase) async {
     final lista = (await buscarEjercicios(partidas))
-        .where((e) => e.fase == fase && !resueltos.value.contains(e.id))
+        .where((e) => e.fase == fase && pendiente(e.id))
         .toList()
       ..shuffle();
     if (!context.mounted) return;

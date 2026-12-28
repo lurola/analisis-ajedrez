@@ -134,7 +134,7 @@ class _InicioState extends State<Inicio> {
                   () async {
                 final todos = await buscarEjercicios(p);
                 abrir(PaginaEntreno(todos
-                    .where((e) => !resueltos.value.contains(e.id))
+                    .where((e) => pendiente(e.id))
                     .toList()
                   ..shuffle()));
               }),
