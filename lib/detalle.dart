@@ -168,7 +168,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.zero,
               child: BarraEvaluacion(libre != null
                   ? evalLibre
                   : i < evaluaciones.length
@@ -234,7 +234,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.zero,
                       child: Grafica(
                           [for (final e in evaluaciones) e.$1], i, ir),
                     ),
@@ -255,7 +255,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             foregroundColor: const Color(0xFF446732),
             fixedSize: const Size(76, 48),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16))),
+                borderRadius: BorderRadius.zero)),
         iconSize: 30,
         icon: Icon(icono),
         onPressed: destino < 0 || destino > jugadas.length

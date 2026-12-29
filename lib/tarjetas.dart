@@ -45,7 +45,7 @@ class Barra extends StatelessWidget {
               minHeight: 8,
               color: color,
               backgroundColor: const Color(0xFFE6E9DC),
-              borderRadius: BorderRadius.circular(4)),
+              borderRadius: BorderRadius.zero),
         ]),
       );
 }

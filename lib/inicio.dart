@@ -156,7 +156,7 @@ class _InicioState extends State<Inicio> {
         child: Card(
           color: color,
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.zero,
             onTap: f,
             child: Padding(
               padding: const EdgeInsets.all(14),
