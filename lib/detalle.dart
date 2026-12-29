@@ -2,6 +2,7 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'analisis.dart';
+import 'explicacion.dart';
 import 'grafica.dart';
 import 'modelos.dart';
 import 'motor.dart';
@@ -187,6 +188,24 @@ class _PaginaPartidaState extends State<PaginaPartida> {
             padding: const EdgeInsets.all(12),
             child: Column(children: [
               Text(info, style: const TextStyle(fontSize: 18)),
+              if (libre == null &&
+                  paso == 0 &&
+                  i > 0 &&
+                  i < evaluaciones.length &&
+                  i.isOdd == widget.partida.blancas &&
+                  marca(evaluaciones, i) != '')
+                Card(
+                  color: colorError(marca(evaluaciones, i)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(explicar(
+                        posiciones[i - 1],
+                        posiciones[i],
+                        evaluaciones[i - 1].$2,
+                        evaluaciones[i].$2,
+                        perdida(evaluaciones, i))),
+                  ),
+                ),
               if (libre != null)
                 TextButton(
                     onPressed: () => ir(i),
