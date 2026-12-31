@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'modelos.dart';
+import 'package:analisis_ajedrez/datos/almacen.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
 
 Future<Map<String, dynamic>> pedir(String url) async {
   final r = await http.get(Uri.parse(url),
-      headers: {'User-Agent': 'AnalisisAjedrez/0.1'});
+      headers: {'User-Agent': 'AnalisisAjedrez/0.1'}).timeout(
+      const Duration(seconds: 20));
   if (r.statusCode == 404) throw 'Usuario no encontrado en chess.com';
   if (r.statusCode != 200) throw 'chess.com respondió ${r.statusCode}';
   return jsonDecode(utf8.decode(r.bodyBytes));
@@ -14,10 +15,9 @@ Future<Map<String, dynamic>> pedir(String url) async {
 // Usa lo guardado y pide a chess.com solo las partidas posteriores.
 Future<List<Partida>> ultimasPartidas(String usuario) async {
   final u = usuario.trim().toLowerCase();
-  final prefs = await SharedPreferences.getInstance();
-  final clave = 'partidas:$u';
-  final guardadas = (jsonDecode(prefs.getString(clave) ?? '[]') as List)
-      .cast<Map<String, dynamic>>();
+  if (!RegExp(r'^[a-z0-9_-]{2,30}$').hasMatch(u)) throw 'Usuario no válido';
+  final almacen = await Almacen.abrir();
+  final guardadas = almacen.partidas(u);
   List<Partida> convertir(List<Map<String, dynamic>> l) =>
       [for (final j in l) Partida.desdeJson(j, u)];
   final ultima = guardadas.isEmpty ? 0 : guardadas.first['end_time'] as int;
@@ -45,7 +45,6 @@ Future<List<Partida>> ultimasPartidas(String usuario) async {
     return convertir(guardadas);
   }
   final todas = [...nuevas, ...guardadas].take(100).toList();
-  await prefs.setString(clave, jsonEncode(todas));
+  await almacen.guardarPartidas(u, todas);
   return convertir(todas);
 }
-

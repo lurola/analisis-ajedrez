@@ -1,76 +1,9 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'analisis.dart';
-import 'modelos.dart';
-import 'motor.dart';
-import 'tablero.dart';
-
-// Repaso espaciado: por ejercicio, (nivel, cuándo vuelve a salir).
-final repasos = ValueNotifier<Map<String, (int, int)>>({});
-const dias = [3, 7, 21, 60];
-
-int _dentroDe(int d) =>
-    DateTime.now().add(Duration(days: d)).millisecondsSinceEpoch;
-
-bool pendiente(String id) =>
-    (repasos.value[id]?.$2 ?? 0) <= DateTime.now().millisecondsSinceEpoch;
-
-void cargarRepasos(SharedPreferences prefs) {
-  repasos.value = {
-    for (final l in prefs.getStringList('repaso') ?? <String>[])
-      l.split('|')[0]: (int.parse(l.split('|')[1]), int.parse(l.split('|')[2])),
-  };
-  // Los resueltos con la versión anterior vuelven en 3 días (se migra una vez).
-  final antiguos = prefs.getStringList('resueltos');
-  if (antiguos != null) {
-    repasos.value = {
-      for (final id in antiguos) id: (1, _dentroDe(3)),
-      ...repasos.value,
-    };
-    prefs.remove('resueltos');
-    guardarRepasos(prefs);
-  }
-}
-
-Future<void> guardarRepasos(SharedPreferences prefs) =>
-    prefs.setStringList('repaso', [
-      for (final r in repasos.value.entries)
-        '${r.key}|${r.value.$1}|${r.value.$2}'
-    ]);
-
-/// A la primera y sin pista se aleja el repaso; si no, vuelve mañana.
-Future<void> programar(String id, bool limpio) async {
-  final nivel = limpio ? (repasos.value[id]?.$1 ?? 0) + 1 : 0;
-  final espera = limpio ? dias[(nivel - 1).clamp(0, dias.length - 1)] : 1;
-  repasos.value = {...repasos.value, id: (nivel, _dentroDe(espera))};
-  await guardarRepasos(await SharedPreferences.getInstance());
-}
-
-class Ejercicio {
-  final String fen, mejor, rival;
-  Ejercicio(this.fen, this.mejor, this.rival);
-  String get id => '$fen $mejor';
-  String get fase => faseDe(fen);
-}
-
-// Tus errores y errores graves de las partidas ya analizadas.
-Future<List<Ejercicio>> buscarEjercicios(List<Partida> partidas) async {
-  final prefs = await SharedPreferences.getInstance();
-  final lista = <Ejercicio>[];
-  cargarRepasos(prefs);
-  for (final p in partidas) {
-    final e = cargar(prefs, p.id);
-    if (e.length < 2) continue;
-    final fens = recorrido(p).$2;
-    for (var n = p.blancas ? 1 : 2; n < e.length; n += 2) {
-      if (perdida(e, n) >= 150 && e[n - 1].$2.length >= 4) {
-        lista.add(Ejercicio(fens[n - 1], e[n - 1].$2, p.rival));
-      }
-    }
-  }
-  return lista;
-}
+import 'package:analisis_ajedrez/datos/ejercicios.dart';
+import 'package:analisis_ajedrez/datos/repasos.dart';
+import 'package:analisis_ajedrez/datos/motor.dart';
+import 'package:analisis_ajedrez/widgets/tablero.dart';
 
 class PaginaEntreno extends StatefulWidget {
   final List<Ejercicio> ejercicios;
@@ -95,7 +28,7 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
     });
     if (juego.in_checkmate) return juego.turn == ch.Color.WHITE ? -1000 : 1000;
     if (juego.in_draw || juego.in_stalemate) return 0;
-    return (await Motor.evaluar(juego.fen)).$1;
+    return (await Motor.evaluar(juego.fen)).valor;
   }
 
   Future<void> tocar(String casilla) async {
@@ -237,73 +170,4 @@ class _PaginaEntrenoState extends State<PaginaEntreno> {
       ),
     );
   }
-}
-
-class ListaEjercicios extends StatelessWidget {
-  final List<Partida> partidas;
-  const ListaEjercicios(this.partidas, {super.key});
-
-  String estado(String id) {
-    final r = repasos.value[id];
-    if (r == null) return 'pendiente';
-    if (pendiente(id)) return 'toca repasar';
-    final horas = DateTime.fromMillisecondsSinceEpoch(r.$2)
-        .difference(DateTime.now())
-        .inHours;
-    return 'vuelve en ${(horas / 24).ceil()} d';
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder<Map<String, int>>(
-        valueListenable: precisiones,
-        builder: (context, _, __) => FutureBuilder<List<Ejercicio>>(
-          future: buscarEjercicios(partidas),
-          builder: (context, s) {
-            final lista = s.data ?? const <Ejercicio>[];
-            if (lista.isEmpty) {
-              return const Center(child: Text('Analiza antes algunas partidas'));
-            }
-            return ValueListenableBuilder<Map<String, (int, int)>>(
-              valueListenable: repasos,
-              builder: (context, _, __) => Column(children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                      '${lista.where((e) => pendiente(e.id)).length} '
-                      'para hoy de ${lista.length}'),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: lista.length,
-                    itemBuilder: (context, i) {
-                      final e = lista[i];
-                      final campos = e.fen.split(' ');
-                      final toca = pendiente(e.id);
-                      return Card(
-                        child: ListTile(
-                          leading: Icon(
-                              toca
-                                  ? Icons.radio_button_unchecked
-                                  : Icons.check_circle,
-                              color: toca ? Colors.orange : Colors.green),
-                          title: Text('Contra ${e.rival}'),
-                          subtitle: Text('Jugada ${campos.last}, '
-                              '${campos[1] == 'w' ? 'blancas' : 'negras'}, '
-                              '${estado(e.id)}'),
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => PaginaEntreno([e]))),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ]),
-            );
-          },
-        ),
-      );
 }

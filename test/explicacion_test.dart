@@ -1,4 +1,4 @@
-import 'package:analisis_ajedrez/explicacion.dart';
+import 'package:analisis_ajedrez/dominio/explicacion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

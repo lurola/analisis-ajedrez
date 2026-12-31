@@ -1,12 +1,14 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'analisis.dart';
-import 'explicacion.dart';
-import 'grafica.dart';
-import 'modelos.dart';
-import 'motor.dart';
-import 'tablero.dart';
+import 'package:analisis_ajedrez/datos/almacen.dart';
+import 'package:analisis_ajedrez/datos/analizador.dart';
+import 'package:analisis_ajedrez/datos/motor.dart';
+import 'package:analisis_ajedrez/dominio/analisis.dart';
+import 'package:analisis_ajedrez/dominio/explicacion.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
+import 'package:analisis_ajedrez/widgets/errores.dart';
+import 'package:analisis_ajedrez/widgets/grafica.dart';
+import 'package:analisis_ajedrez/widgets/tablero.dart';
 
 class PaginaPartida extends StatefulWidget {
   final Partida partida;
@@ -36,9 +38,9 @@ class _PaginaPartidaState extends State<PaginaPartida> {
     final r = recorrido(widget.partida);
     jugadas = r.$1;
     posiciones = r.$2;
-    SharedPreferences.getInstance().then((prefs) {
+    Almacen.abrir().then((almacen) {
       if (mounted && evaluaciones.isEmpty) {
-        setState(() => evaluaciones = cargar(prefs, widget.partida.id));
+        setState(() => evaluaciones = almacen.analisis(widget.partida.id));
       }
     });
   }
@@ -85,7 +87,7 @@ class _PaginaPartidaState extends State<PaginaPartida> {
     });
     if (juego.game_over) return;
     final e = await Motor.evaluar(fen);
-    if (mounted && libre == fen) setState(() => evalLibre = e.$1);
+    if (mounted && libre == fen) setState(() => evalLibre = e.valor);
   }
 
   Future<void> cargarLinea(String mejor) async {
@@ -128,32 +130,16 @@ class _PaginaPartidaState extends State<PaginaPartida> {
     }
   }
 
-  Widget listaErrores() => Wrap(spacing: 8, children: [
-        for (final n in mias)
-          ChoiceChip(
-            label: Text(nombre(n)),
-            selected: i == n,
-            backgroundColor: colorError(marca(evaluaciones, n)),
-            selectedColor: colorError(marca(evaluaciones, n)),
-            labelStyle: const TextStyle(color: Colors.black),
-            checkmarkColor: Colors.black,
-            onSelected: (_) {
-              ir(n);
-              scroll.jumpTo(0);
-            },
-          ),
-      ]);
-
   @override
   Widget build(BuildContext context) {
     var info = i == 0
         ? 'Posición inicial'
         : nombre(i);
     if (i < evaluaciones.length) {
-      info += '   (${(evaluaciones[i].$1 / 100).toStringAsFixed(1)})';
+      info += '   (${(evaluaciones[i].valor / 100).toStringAsFixed(1)})';
     }
     final mejor = i > 0 && i - 1 < evaluaciones.length && marca(evaluaciones, i) != ''
-        ? evaluaciones[i - 1].$2
+        ? evaluaciones[i - 1].mejor
         : '';
     return Scaffold(
       appBar: AppBar(title: Text('Contra ${widget.partida.rival}')),
@@ -173,17 +159,12 @@ class _PaginaPartidaState extends State<PaginaPartida> {
               child: BarraEvaluacion(libre != null
                   ? evalLibre
                   : i < evaluaciones.length
-                      ? evaluaciones[i].$1
+                      ? evaluaciones[i].valor
                       : null),
             ),
           ),
           // Justo bajo el tablero, que tiene altura fija.
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            boton(Icons.first_page, 0),
-            boton(Icons.chevron_left, i - 1),
-            boton(Icons.chevron_right, i + 1),
-            boton(Icons.last_page, jugadas.length),
-          ]),
+          Controles(i, jugadas.length, ir),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Column(children: [
@@ -201,8 +182,8 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                     child: Text(explicar(
                         posiciones[i - 1],
                         posiciones[i],
-                        evaluaciones[i - 1].$2,
-                        evaluaciones[i].$2,
+                        evaluaciones[i - 1].mejor,
+                        evaluaciones[i].mejor,
                         perdida(evaluaciones, i))),
                   ),
                 ),
@@ -226,19 +207,10 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                           : () => cargarLinea(mejor),
                 ),
               if (paso > 0)
-                Wrap(spacing: 8, children: [
-                  for (var k = 0; k < linea.length; k++)
-                    ChoiceChip(
-                      label: Text('${k.isEven ? 'Tú' : 'Rival'}: '
-                          '${linea[k].substring(0, 2)} → '
-                          '${linea[k].substring(2, 4)}'),
-                      selected: paso == k + 1,
-                      onSelected: (_) {
-                        setState(() => paso = k + 1);
-                        scroll.jumpTo(0);
-                      },
-                    ),
-                ]),
+                LineaMotor(linea, paso, (k) {
+                  setState(() => paso = k);
+                  scroll.jumpTo(0);
+                }),
               if (evaluaciones.length < posiciones.length)
                 FilledButton(
                   onPressed: analizando ? null : analizarPartida,
@@ -255,10 +227,17 @@ class _PaginaPartidaState extends State<PaginaPartida> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.zero,
                       child: Grafica(
-                          [for (final e in evaluaciones) e.$1], i, ir),
+                          [for (final e in evaluaciones) e.valor], i, ir),
                     ),
                   ),
-                listaErrores(),
+                ListaErrores(
+                    marcas: {for (final n in mias) n: marca(evaluaciones, n)},
+                    nombre: nombre,
+                    actual: i,
+                    alTocar: (n) {
+                      ir(n);
+                      scroll.jumpTo(0);
+                    }),
               ],
               if (error != null) Text(error!),
             ]),
@@ -267,18 +246,4 @@ class _PaginaPartidaState extends State<PaginaPartida> {
       ),
     );
   }
-
-  Widget boton(IconData icono, int destino) => IconButton.filled(
-        style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF446732),
-            fixedSize: const Size(76, 48),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.zero)),
-        iconSize: 30,
-        icon: Icon(icono),
-        onPressed: destino < 0 || destino > jugadas.length
-            ? null
-            : () => ir(destino),
-      );
 }

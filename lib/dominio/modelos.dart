@@ -49,3 +49,25 @@ String familia(String? url) {
   return palabras.join(' ');
 }
 
+
+/// Evaluación para las blancas (centipeones) y mejor jugada.
+class Eval {
+  final int valor;
+  final String mejor;
+  const Eval(this.valor, this.mejor);
+  factory Eval.leer(String s) {
+    final p = s.split(',');
+    return Eval(int.tryParse(p[0]) ?? 0, p.length > 1 ? p[1] : '');
+  }
+  String guardar() => '$valor,$mejor';
+  @override
+  bool operator ==(Object o) =>
+      o is Eval && o.valor == valor && o.mejor == mejor;
+  @override
+  int get hashCode => Object.hash(valor, mejor);
+}
+
+class Repaso {
+  final int nivel, cuando;
+  const Repaso(this.nivel, this.cuando);
+}

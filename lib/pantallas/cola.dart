@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'analisis.dart';
-import 'modelos.dart';
+import 'package:analisis_ajedrez/datos/analizador.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
 
 class PaginaCola extends StatefulWidget {
   final List<Partida> partidas;
@@ -71,4 +71,3 @@ class _PaginaColaState extends State<PaginaCola> {
         ),
       );
 }
-

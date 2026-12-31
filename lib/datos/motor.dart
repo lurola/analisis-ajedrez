@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:stockfish/stockfish.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
 
 // Motor único para toda la app. Las consultas van en cola.
 class Motor {
@@ -10,7 +11,7 @@ class Motor {
   static List<String> _pv = [];
   static Future<void> _cola = Future.value();
 
-  static Future<(int, String)> evaluar(String fen) {
+  static Future<Eval> evaluar(String fen) {
     final r = _cola.then((_) => _evaluar(fen));
     _cola = r.then((_) {}, onError: (_) {});
     return r;
@@ -26,7 +27,7 @@ class Motor {
     return r;
   }
 
-  static Future<(int, String)> _evaluar(String fen) async {
+  static Future<Eval> _evaluar(String fen) async {
     if (_sf == null) {
       final sf = Stockfish();
       sf.stdout.listen(_leer);
@@ -44,7 +45,7 @@ class Motor {
     _sf!.stdin = 'go depth 12';
     await _fin!.future.timeout(const Duration(seconds: 30));
     // Stockfish puntúa para quien mueve: se pasa a punto de vista de blancas.
-    return (fen.split(' ')[1] == 'w' ? _cp : -_cp, _mejor);
+    return Eval(fen.split(' ')[1] == 'w' ? _cp : -_cp, _mejor);
   }
 
   static void _leer(String linea) {
@@ -61,4 +62,3 @@ class Motor {
     }
   }
 }
-
