@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'inicio.dart';
+import 'package:analisis_ajedrez/pantallas/inicio.dart';
 
 const fondo = Color(0xFFF8FAF0);
 
