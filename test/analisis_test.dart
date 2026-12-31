@@ -1,5 +1,5 @@
-import 'package:analisis_ajedrez/analisis.dart';
-import 'package:analisis_ajedrez/modelos.dart';
+import 'package:analisis_ajedrez/dominio/analisis.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,17 +10,17 @@ void main() {
   });
 
   test('marcas según los centipeones perdidos', () {
-    expect(marca([(0, ''), (-50, '')], 1), '');
-    expect(marca([(0, ''), (-80, '')], 1), '?!');
-    expect(marca([(0, ''), (-150, '')], 1), '?');
-    expect(marca([(0, ''), (-300, '')], 1), '??');
+    expect(marca([const Eval(0, ''), const Eval(-50, '')], 1), '');
+    expect(marca([const Eval(0, ''), const Eval(-80, '')], 1), '?!');
+    expect(marca([const Eval(0, ''), const Eval(-150, '')], 1), '?');
+    expect(marca([const Eval(0, ''), const Eval(-300, '')], 1), '??');
     // En la jugada de las negras, subir la evaluación es perder.
-    expect(perdida([(0, ''), (0, ''), (200, '')], 2), 200);
+    expect(perdida([const Eval(0, ''), const Eval(0, ''), const Eval(200, '')], 2), 200);
   });
 
   test('precisión sin pérdidas y con un error grave', () {
-    expect(precision([(0, ''), (0, '')], true), 100);
-    expect(precision([(0, ''), (-600, '')], true), lessThan(30));
+    expect(precision([const Eval(0, ''), const Eval(0, '')], true), 100);
+    expect(precision([const Eval(0, ''), const Eval(-600, '')], true), lessThan(30));
   });
 
   test('fase de la partida', () {

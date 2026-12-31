@@ -1,5 +1,5 @@
-import 'package:analisis_ajedrez/explicacion.dart';
-import 'package:analisis_ajedrez/tablero.dart';
+import 'package:analisis_ajedrez/dominio/explicacion.dart';
+import 'package:analisis_ajedrez/widgets/tablero.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

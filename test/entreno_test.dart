@@ -1,7 +1,10 @@
-import 'package:analisis_ajedrez/analisis.dart';
-import 'package:analisis_ajedrez/entreno.dart';
-import 'package:analisis_ajedrez/modelos.dart';
-import 'package:analisis_ajedrez/resumen.dart';
+import 'package:analisis_ajedrez/dominio/analisis.dart';
+import 'package:analisis_ajedrez/datos/ejercicios.dart';
+import 'package:analisis_ajedrez/datos/repasos.dart';
+import 'package:analisis_ajedrez/datos/almacen.dart';
+import 'package:analisis_ajedrez/datos/analizador.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
+import 'package:analisis_ajedrez/datos/patrones.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,9 +22,9 @@ void main() {
   });
 
   test('lee el análisis guardado y calcula la precisión', () async {
-    final prefs = await SharedPreferences.getInstance();
-    expect(cargar(prefs, 'id').first, (0, 'd2d4'));
-    expect(cargar(prefs, 'otra'), isEmpty);
+    final almacen = await Almacen.abrir();
+    expect(almacen.analisis('id').first, const Eval(0, 'd2d4'));
+    expect(almacen.analisis('otra'), isEmpty);
     await cargarPrecisiones([partida]);
     expect(precisiones.value['id'], lessThan(100));
   });
@@ -38,12 +41,12 @@ void main() {
   test('el repaso se aleja al acertar y vuelve al fallar', () async {
     expect(pendiente('x'), true);
     await programar('x', true);
-    expect(repasos.value['x']!.$1, 1);
+    expect(repasos.value['x']!.nivel, 1);
     expect(pendiente('x'), false);
     await programar('x', true);
-    expect(repasos.value['x']!.$1, 2);
+    expect(repasos.value['x']!.nivel, 2);
     await programar('x', false);
-    expect(repasos.value['x']!.$1, 0);
+    expect(repasos.value['x']!.nivel, 0);
   });
 
   test('migra los ejercicios resueltos antiguos', () async {
@@ -51,7 +54,7 @@ void main() {
       'resueltos': ['a']
     });
     final prefs = await SharedPreferences.getInstance();
-    cargarRepasos(prefs);
+    cargarRepasos(await Almacen.abrir());
     expect(pendiente('a'), false);
     expect(prefs.getStringList('resueltos'), isNull);
   });

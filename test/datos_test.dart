@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:analisis_ajedrez/chess_com.dart';
-import 'package:analisis_ajedrez/modelos.dart';
+import 'package:analisis_ajedrez/datos/chess_com.dart';
+import 'package:analisis_ajedrez/dominio/modelos.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
